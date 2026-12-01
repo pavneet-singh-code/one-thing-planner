@@ -498,3 +498,5 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 .mp-dates { flex: none; display: inline-flex; align-items: center; gap: 3px; }
 .mp-dates b { color: var(--accent-strong); }
 .folder-actions { display: inline-flex; align-items: center; gap: 4px; }
+.end-btn { align-self: flex-start; background: var(--accent-soft); color: var(--accent-strong); }
+.event.mark[data-drag] { cursor: grab; }

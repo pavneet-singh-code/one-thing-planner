@@ -48,13 +48,19 @@ export function planMove(tasks: Task[], oldEnd: string, newEnd: string, mode: Mo
   return out;
 }
 
-export function Reschedule({ store, title, tasks, fallbackEnd, onApplied, onClose }: {
+export function Reschedule({ store, title, tasks, fallbackEnd, fromEnd, initialEnd, onlyThis, onApplied, onClose }: {
   store: Store; title: string; tasks: Task[]; fallbackEnd?: string | null;
+  /** the date being moved (e.g. the viva you dragged); defaults to the group's end */
+  fromEnd?: string | null;
+  /** pre-filled new date (e.g. the day you dropped it on) */
+  initialEnd?: string;
+  /** offer "just move this one" instead of the whole group */
+  onlyThis?: { label: string; run: () => void };
   onApplied?: (oldEnd: string | null, newEnd: string) => void; onClose: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const oldEnd = endDateOf(tasks, fallbackEnd);
-  const [newEnd, setNewEnd] = useState(oldEnd ?? addDays(today(), 7));
+  const oldEnd = fromEnd ?? endDateOf(tasks, fallbackEnd);
+  const [newEnd, setNewEnd] = useState(initialEnd ?? oldEnd ?? addDays(today(), 7));
   const [mode, setMode] = useState<Mode>('spread');
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
   const close = () => ref.current?.close();
@@ -120,7 +126,7 @@ export function Reschedule({ store, title, tasks, fallbackEnd, onApplied, onClos
         {skipped > 0 && <p className="muted small" style={{ margin: 0 }}>{skipped} repeating or undated task{skipped === 1 ? '' : 's'} won’t be moved. Finished tasks stay as they are.</p>}
 
         <div className="sheet-foot">
-          <button className="soft" onClick={close}>Cancel</button>
+          {onlyThis ? <button className="soft" onClick={() => { onlyThis.run(); close(); }}>{onlyThis.label}</button> : <button className="soft" onClick={close}>Cancel</button>}
           <button className="primary" disabled={!oldEnd && !onApplied} onClick={apply}>{moves.size ? `Move ${moves.size} task${moves.size === 1 ? '' : 's'}` : 'Save end date'}</button>
         </div>
       </div>
