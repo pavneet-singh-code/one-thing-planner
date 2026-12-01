@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { api, newId, type Subject, type SubjectKind, type Topic } from '../api';
+import { api, newId, type Subject, type SubjectKind, type Task, type Topic } from '../api';
 import { daysBetween, fmtDay, today } from '../dates';
 import { SUBJECT_KINDS } from '../kinds';
 import { fmtMins, progressOf } from '../progress';
 import { toast, type Store } from '../store';
 import { subjectClass } from '../subjects';
 import { Icon } from './Icon';
+import { endDateOf, Reschedule } from './Reschedule';
 import { checkLinks, fromAi, keepers, PlanReview, toFields, type Plan } from './Proposal';
 import { useEditor } from './TaskEditor';
 import { TaskRow } from './Tasks';
@@ -105,6 +106,7 @@ function SubjectSheet({ store, subject, onClose }: { store: Store; subject: Subj
   const [busy, setBusy] = useState(false);
   const [plan, setPlan] = useState<Plan | null>(null);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [moving, setMoving] = useState<{ title: string; tasks: Task[]; whole: boolean } | null>(null);
 
   useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
   const close = () => ref.current?.close();
@@ -178,6 +180,19 @@ function SubjectSheet({ store, subject, onClose }: { store: Store; subject: Subj
             <input type="date" value={examDate} onChange={(e) => setExamDate(e.target.value)} />
           </label>
         </div>
+        {!isNew && tasks.some((t) => t.status !== 'done' && t.due) && (
+          <button type="button" className="soft sm" style={{ alignSelf: 'flex-start' }} onClick={() => setMoving({ title: name.trim() || subject.name, tasks, whole: true })}>
+            <Icon name="calendar" size={14} /> Date changed? Move all {subject.name} tasks
+          </button>
+        )}
+        {moving && <Reschedule store={store} title={moving.title} tasks={moving.tasks} fallbackEnd={examDate || null} onClose={() => setMoving(null)}
+          onApplied={(oldEnd, newEnd) => {
+            // whole subject: the new end is the new exam / due date. A folder: only if it was the subject's date.
+            if (moving.whole || (oldEnd && examDate === oldEnd)) {
+              setExamDate(newEnd);
+              if (!isNew) store.actions.saveSubject({ ...toSubject(), examDate: newEnd }).catch(() => {});
+            }
+          }} />}
         <div className="f"><span>Type</span>
           <div className="seg">
             {SUBJECT_KINDS.map((k) => <button type="button" key={k.id} className={kind === k.id ? 'on' + (k.id !== 'course' ? ' k-' + k.id : '') : ''} onClick={() => setKind(k.id)}>{k.label}</button>)}
@@ -258,7 +273,11 @@ function SubjectSheet({ store, subject, onClose }: { store: Store; subject: Subj
                 <details className="folder-group" key={f || '(none)'} open={!f || ts.length <= 6}>
                   <summary>
                     <span className="folder-name"><Icon name="folder" size={15} /><b>{f || 'No folder'}</b></span>
-                    <span className="muted small">{done}/{ts.length}</span>
+                    <span className="folder-actions">
+                      <span className="muted small">{done}/{ts.length}{endDateOf(ts) ? ` · ends ${fmtDay(endDateOf(ts)!)}` : ''}</span>
+                      {f && <button type="button" className="icon-btn" aria-label={`Change end date of ${f}`} title="Change end date (move tasks)"
+                        onClick={(e) => { e.preventDefault(); setMoving({ title: `${subject.name} › ${f}`, tasks: ts, whole: false }); }}><Icon name="calendar" size={16} /></button>}
+                    </span>
                     <div className="track"><div style={{ width: `${(done / ts.length) * 100}%` }} /></div>
                   </summary>
                   <div className="list">{ts.slice(0, 60).map((t) => <TaskRow key={t.id} t={t} store={store} />)}</div>

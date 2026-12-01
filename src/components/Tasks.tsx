@@ -9,6 +9,7 @@ import { FocusTimer } from './FocusTimer';
 import { HeroArt, Sprig } from './Hero';
 import { Icon } from './Icon';
 import { RepeatPicker } from './RepeatPicker';
+import { endDateOf, Reschedule } from './Reschedule';
 import { useEditor } from './TaskEditor';
 
 /* ---------- shared bits ---------- */
@@ -261,6 +262,7 @@ export function unsortedBatches(tasks: Task[]) {
 function FoldersCard({ store, subj, sel, setSel }: { store: Store; subj: string; sel: FolderSel; setSel: (s: FolderSel) => void }) {
   const [renaming, setRenaming] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const [moving, setMoving] = useState<{ title: string; tasks: Task[]; subject: string } | null>(null);
   const groups = new Map<string, Task[]>();
   for (const t of store.tasks) {
     if (!t.folder || (subj && t.subject !== subj)) continue;
@@ -271,7 +273,7 @@ function FoldersCard({ store, subj, sel, setSel }: { store: Store; subj: string;
     const [subject, folder] = k.split('\u0000');
     const done = ts.filter((t) => t.status === 'done').length;
     const next = ts.filter((t) => t.status !== 'done').sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'))[0];
-    return { k, subject, folder, total: ts.length, done, next };
+    return { k, subject, folder, total: ts.length, done, next, end: endDateOf(ts), tasks: ts };
   }).sort((a, b) => a.subject.localeCompare(b.subject) || a.folder.localeCompare(b.folder));
   const batches = unsortedBatches(store.tasks).filter((b) => !subj || b.subject === subj);
   if (!folders.length && !batches.length) return null;
@@ -307,14 +309,21 @@ function FoldersCard({ store, subj, sel, setSel }: { store: Store; subj: string;
           })}
         </div>
       )}
+      {moving && <Reschedule store={store} title={moving.title} tasks={moving.tasks} onClose={() => setMoving(null)}
+        onApplied={(oldEnd, newEnd) => {
+          // if the subject's exam / project date was this folder's end, move it too
+          const sub = store.subjects.find((x) => x.name === moving.subject);
+          if (sub && oldEnd && sub.examDate === oldEnd) store.actions.saveSubject({ ...sub, examDate: newEnd }).catch(() => {});
+        }} />}
       <div className="folder-list">
         {folders.map((f) => (
           <div className={'folder-row ' + subjectClass(f.subject) + (isSel(f) ? ' on' : '')} key={f.k}>
             <button className="folder-main" onClick={() => setSel(isSel(f) ? null : { subject: f.subject, folder: f.folder })}>
               <span className="folder-name"><Icon name="folder" size={16} /><span className="muted">{f.subject || 'No subject'} ›</span> <b>{f.folder}</b></span>
               <div className="track"><div style={{ width: `${(f.done / f.total) * 100}%` }} /></div>
-              <span className="muted small">{f.done}/{f.total} done{f.next ? ` · next: ${f.next.title}` : ''}</span>
+              <span className="muted small">{f.done}/{f.total} done{f.end ? ` · ends ${fmtShort(f.end)}` : ''}{f.next ? ` · next: ${f.next.title}` : ''}</span>
             </button>
+            <button className="icon-btn" aria-label={`Change end date of ${f.folder}`} title="Change end date (move tasks)" onClick={() => setMoving({ title: `${f.subject || 'No subject'} › ${f.folder}`, tasks: f.tasks, subject: f.subject })}><Icon name="calendar" size={16} /></button>
             {renaming === f.k ? (
               <form className="inline-name" onSubmit={(e) => { e.preventDefault(); if (name.trim()) { store.actions.renameFolder(f.subject, f.folder, name); setRenaming(null); if (isSel(f)) setSel({ subject: f.subject, folder: name.trim() }); } }}>
                 <input autoFocus maxLength={60} value={name} onChange={(e) => setName(e.target.value)} aria-label="New folder name" />
