@@ -6,6 +6,7 @@ import { CalendarPanel, Upcoming } from './components/Schedule';
 import { HomeProgress, SubjectsPanel } from './components/Subjects';
 import { EditContext, TaskEditor, type EditRequest } from './components/TaskEditor';
 import { Icon, type IconName } from './components/Icon';
+import { JobsPanel } from './components/Jobs';
 
 const TABS: { id: string; label: string; icon: IconName }[] = [
   { id: 'home', label: 'Home', icon: 'home' },
@@ -13,6 +14,7 @@ const TABS: { id: string; label: string; icon: IconName }[] = [
   { id: 'calendar', label: 'Calendar', icon: 'calendar' },
   { id: 'subjects', label: 'Subjects', icon: 'book' },
   { id: 'ai', label: 'AI plan', icon: 'sparkle' },
+  { id: 'jobs', label: 'Jobs', icon: 'briefcase' },
 ];
 const PAGES = [...TABS.map((t) => t.id), 'settings'];
 const isTab = (t: string | null): t is string => !!t && PAGES.includes(t);
@@ -29,6 +31,14 @@ export default function App() {
     window.scrollTo({ top: 0 });
     try { localStorage.setItem('onething.tab', t); } catch { /* ignore */ }
   };
+
+  // Opened from a notification that points at a page, e.g. "new jobs found" -> /?tab=jobs
+  useEffect(() => {
+    const t = new URLSearchParams(location.search).get('tab');
+    if (!isTab(t)) return;
+    setTab(t);
+    history.replaceState(null, '', '/');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Opened from a reminder notification: make that task the "now" task.
   useEffect(() => {
@@ -65,6 +75,7 @@ export default function App() {
               <button key={t.id} className={'nav-item' + (tab === t.id ? ' on' : '')} aria-current={tab === t.id ? 'page' : undefined} onClick={() => setTab(t.id)}>
                 <Icon name={t.icon} size={17} /><span>{t.label}</span>
                 {t.id === 'tasks' && store.laters.length > 0 && <em>{store.laters.length}</em>}
+                {t.id === 'jobs' && (store.state?.newJobs ?? 0) > 0 && <em>{store.state!.newJobs}</em>}
               </button>
             ))}
           </nav>
@@ -93,6 +104,7 @@ export default function App() {
           {tab === 'calendar' && <CalendarPanel store={store} goTo={setTab} />}
           {tab === 'subjects' && <SubjectsPanel store={store} />}
           {tab === 'ai' && <AiPanel store={store} />}
+          {tab === 'jobs' && <JobsPanel store={store} />}
           {tab === 'settings' && <SettingsPanel store={store} />}
         </main>
 

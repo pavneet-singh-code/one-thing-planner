@@ -83,6 +83,64 @@ app.on(['GET', 'POST'], '/cron/reminders', async (c) => {
   return c.json(await runDueReminders());
 });
 
+/* ---------- job finder: its own key (JOBS_KEY), which can only add jobs ---------- */
+const JOB_STATUSES = new Set(['new', 'saved', 'applied', 'hidden']);
+const JOB_COLS = `id, title, company, location, url, source, salary, posted, apply_by as "applyBy", summary, tags, match, status,
+  found_at as "foundAt", seen_at as "seenAt"`;
+const jobId = (url: string, title: string, company: string) => {
+  const basis = url ? url.replace(/[#?].*$/, '').replace(/\/+$/, '').toLowerCase() : `${title}|${company}`.toLowerCase();
+  return 'j' + createHash('sha256').update(basis).digest('hex').slice(0, 20);
+};
+
+app.post('/jobs/ingest', async (c) => {
+  const secret = process.env.JOBS_KEY;
+  if (!secret) return c.json({ error: 'JOBS_KEY is not set on the server.' }, 503);
+  if (!sameSecret(bearer(c), secret)) return c.json({ error: 'Wrong or missing JOBS_KEY.' }, 401);
+  const b = await c.req.json<Record<string, unknown>>().catch(() => { throw new BadRequest('Body must be JSON'); });
+  const list = Array.isArray(b.jobs) ? b.jobs : Array.isArray(b) ? b : [b];
+  if (list.length > 200) throw new BadRequest('At most 200 jobs per request');
+  const d = await db();
+  const added: { title: string; company: string }[] = [];
+  let updated = 0;
+  const skipped: string[] = [];
+  for (const [i, raw] of (list as Record<string, unknown>[]).entries()) {
+    try {
+      const title = str(raw.title, 200, 'title', true);
+      const company = str(raw.company, 120, 'company');
+      const url = link(raw.url);
+      const tags = Array.isArray(raw.tags) ? raw.tags.slice(0, 12).map((t) => String(t).trim().slice(0, 40)).filter(Boolean) : [];
+      const m = raw.match == null || raw.match === '' ? null : int(raw.match, 0, 100, 0);
+      const id = jobId(url, title, company);
+      const vals = [id, title, company, str(raw.location, 120, 'location'), url, str(raw.source, 60, 'source'), str(raw.salary, 120, 'salary'),
+        str(raw.posted, 60, 'posted'), dateStr(raw.applyBy, 'applyBy'), str(raw.summary, 2000, 'summary'), JSON.stringify(tags), m];
+      const [old] = await d.q('select 1 from jobs where id = $1', [id]);
+      // A re-posted job refreshes the details it includes, keeps the rest, and keeps the status you gave it.
+      const keep = (col: string) => `${col} = coalesce(nullif(excluded.${col}, ''), jobs.${col})`;
+      await d.q(
+        `insert into jobs (id, title, company, location, url, source, salary, posted, apply_by, summary, tags, match)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+         on conflict (id) do update set title = excluded.title,
+           ${['company', 'location', 'source', 'salary', 'posted', 'apply_by', 'summary'].map(keep).join(', ')},
+           tags = case when excluded.tags = '[]'::jsonb then jobs.tags else excluded.tags end,
+           match = coalesce(excluded.match, jobs.match), seen_at = now()`, vals);
+      if (old) updated++; else added.push({ title, company });
+    } catch (e) {
+      if (!(e instanceof BadRequest)) throw e;
+      skipped.push(`job ${i + 1}: ${e.message}`);
+    }
+  }
+  let notified = 0;
+  if (added.length && b.notify !== false) {
+    const first = added.slice(0, 3).map((j) => j.company ? `${j.title} at ${j.company}` : j.title).join(' · ');
+    notified = (await sendToAll({
+      title: added.length === 1 ? 'New job found' : `${added.length} new jobs found`,
+      body: first + (added.length > 3 ? ` and ${added.length - 3} more` : ''),
+      tag: 'jobs', url: '/?tab=jobs',
+    })).sent;
+  }
+  return c.json({ added: added.length, updated, skipped, notified });
+});
+
 /* ---------- auth: one access key for the single user ---------- */
 app.use('*', async (c: Context, next: Next) => {
   const key = process.env.APP_KEY;
@@ -102,7 +160,27 @@ app.get('/state', async (c) => {
     d.q(`select day, minutes from focus_log order by day desc limit 120`),
   ]);
   const subjects = await d.q(`select ${SUBJECT_COLS} from subjects order by created_at`);
-  return c.json({ tasks, focus, subjects, ai: aiEnabled(), push: pushEnabled(), vapidPublicKey: pushPublicKey() });
+  const [{ n }] = await d.q<{ n: number }>(`select count(*)::int as n from jobs where status = 'new'`);
+  return c.json({ tasks, focus, subjects, newJobs: n, jobsKey: Boolean(process.env.JOBS_KEY),
+    ai: aiEnabled(), push: pushEnabled(), vapidPublicKey: pushPublicKey() });
+});
+
+/* ---------- jobs (posted by the job finder) ---------- */
+app.get('/jobs', async (c) => {
+  const jobs = await (await db()).q(
+    `select ${JOB_COLS} from jobs where status <> 'hidden' or seen_at > now() - interval '60 days' order by found_at desc, title limit 600`);
+  return c.json({ jobs });
+});
+app.patch('/jobs/:id', async (c) => {
+  const b = await c.req.json<Record<string, unknown>>();
+  if (!JOB_STATUSES.has(b.status as string)) throw new BadRequest('status must be new, saved, applied or hidden');
+  const [row] = await (await db()).q(`update jobs set status = $1 where id = $2 returning ${JOB_COLS}`, [b.status, c.req.param('id')]);
+  if (!row) return c.json({ error: 'Job not found' }, 404);
+  return c.json({ job: row });
+});
+app.delete('/jobs/:id', async (c) => {
+  await (await db()).q('delete from jobs where id = $1', [c.req.param('id')]);
+  return c.json({ ok: true });
 });
 
 /* ---------- tasks ---------- */

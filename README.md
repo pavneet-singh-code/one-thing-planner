@@ -38,7 +38,7 @@ Leave `DATABASE_URL` empty locally and an embedded Postgres (PGlite) stores data
 3. **VAPID keys:** run `npm run vapid` and copy the public and private keys.
 4. **GitHub:** push this folder to a private GitHub repo.
 5. **Vercel:** import the repo at [vercel.com/new](https://vercel.com/new). Vercel picks up the settings from `vercel.json`. Add these Environment Variables:
-   `APP_KEY`, `DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL` (optional), `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:` + your email), `CRON_SECRET`.
+   `APP_KEY`, `DATABASE_URL`, `GEMINI_API_KEY`, `GEMINI_MODEL` (optional), `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (`mailto:` + your email), `CRON_SECRET`, `JOBS_KEY` (optional: lets a job finder post to the Jobs tab, see `docs/JOB_FINDER.md`).
    Then deploy.
 6. **Cron:** at [cron-job.org](https://cron-job.org), create a job:
    - URL: `https://<your-app>.vercel.app/api/cron/reminders?key=<CRON_SECRET>`

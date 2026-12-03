@@ -205,7 +205,9 @@ export function useStore() {
     return a;
   }, [patch, fail]);
 
-  return { state, error, load, ...derived, actions };
+  const setNewJobs = useCallback((n: number) => setState((s) => s && { ...s, newJobs: n }), []);
+
+  return { state, error, load, ...derived, actions, setNewJobs };
 }
 
 export type Store = ReturnType<typeof useStore>;

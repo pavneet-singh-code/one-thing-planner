@@ -49,6 +49,25 @@ create table if not exists push_subs (
   created_at  timestamptz not null default now()
 );
 
+create table if not exists jobs (
+  id          text primary key,              -- hash of the job's link (or title+company), so re-posts update instead of duplicating
+  title       text not null,
+  company     text not null default '',
+  location    text not null default '',
+  url         text not null default '',
+  source      text not null default '',      -- where the finder found it, e.g. "LinkedIn"
+  salary      text not null default '',
+  posted      text not null default '',      -- as the source shows it, e.g. "2 days ago"
+  apply_by    text,                          -- YYYY-MM-DD
+  summary     text not null default '',
+  tags        jsonb not null default '[]'::jsonb,
+  match       integer,                       -- 0-100, the finder's fit score
+  status      text not null default 'new',   -- new | saved | applied | hidden
+  found_at    timestamptz not null default now(),
+  seen_at     timestamptz not null default now()
+);
+create index if not exists jobs_found_idx on jobs (found_at desc);
+
 create table if not exists alarms (
   id      text primary key,
   at      timestamptz not null,

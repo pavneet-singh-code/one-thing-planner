@@ -25,7 +25,14 @@ export interface Task {
   doneAt: string | null;
 }
 export interface FocusDay { day: string; minutes: number }
-export interface AppState { tasks: Task[]; focus: FocusDay[]; subjects: Subject[]; ai: boolean; push: boolean; vapidPublicKey: string }
+export type JobStatus = 'new' | 'saved' | 'applied' | 'hidden';
+export interface Job {
+  id: string; title: string; company: string; location: string; url: string; source: string; salary: string; posted: string;
+  applyBy: string | null; summary: string; tags: string[]; match: number | null; status: JobStatus; foundAt: string; seenAt: string;
+}
+export interface AppState {
+  tasks: Task[]; focus: FocusDay[]; subjects: Subject[]; newJobs: number; jobsKey: boolean; ai: boolean; push: boolean; vapidPublicKey: string;
+}
 
 const KEY = 'onething.key';
 export const getKey = () => { try { return localStorage.getItem(KEY) ?? ''; } catch { return ''; } };
@@ -72,6 +79,10 @@ export const api = {
   readSyllabus: (b: { pdf?: string; text?: string; subject: string; kind: SubjectKind; examDate: string | null; hoursPerDay: number; today: string; plan: boolean }) =>
     call<{ topics: string[]; summary: string; tasks: { title: string; date: string; minutes: number; kind?: string }[] }>('POST', '/ai/syllabus', b),
   breakDown: (taskId: string) => call<{ steps: string[] }>('POST', '/ai/breakdown', { taskId }),
+  jobs: async () => arr<Job>((await call<{ jobs: Job[] }>('GET', '/jobs')).jobs).filter((j) => j && typeof j.id === 'string')
+    .map((j) => ({ ...j, tags: arr<string>(j.tags).map(String), match: j.match == null ? null : Number(j.match), foundAt: String(j.foundAt), seenAt: String(j.seenAt) })),
+  setJobStatus: (id: string, status: JobStatus) => call<{ job: Job }>('PATCH', `/jobs/${encodeURIComponent(id)}`, { status }),
+  deleteJob: (id: string) => call('DELETE', `/jobs/${encodeURIComponent(id)}`),
 };
 
 export const newId = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -100,5 +111,5 @@ function normalizeState(s: AppState): AppState {
     kind: (['course', 'exam', 'placement', 'project'].includes(x.kind) ? x.kind : 'course') as SubjectKind,
   }));
   const focus = arr<FocusDay>(s?.focus).filter((f) => f && typeof f.day === 'string').map((f) => ({ day: f.day, minutes: Number(f.minutes) || 0 }));
-  return { ...s, tasks, subjects, focus, ai: !!s?.ai, push: !!s?.push, vapidPublicKey: txt(s?.vapidPublicKey) };
+  return { ...s, tasks, subjects, focus, newJobs: Number(s?.newJobs) || 0, jobsKey: !!s?.jobsKey, ai: !!s?.ai, push: !!s?.push, vapidPublicKey: txt(s?.vapidPublicKey) };
 }
