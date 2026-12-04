@@ -532,3 +532,10 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
   padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--card) 96%, transparent);
   backdrop-filter: blur(8px); border-top: 1px solid var(--rule); box-shadow: 0 -8px 24px -12px rgb(0 0 0 / .2); }
 .tp-bar .primary.sm { min-height: 34px; padding: 6px 14px; font-size: .85rem; display: inline-flex; align-items: center; gap: 5px; }
+.timer-side .label { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.timer-len { min-height: 28px; padding: 3px 10px; font-size: .78rem; display: inline-flex; align-items: center; gap: 4px; }
+.timer-pick { display: flex; flex-direction: column; gap: 6px; }
+.timer-pick .seg { align-items: center; }
+.timer-pick .seg > span { width: 42px; }
+.timer-pick .seg button { min-height: 32px; padding: 4px 10px; }
+.timer-pick .seg input { width: 64px; }
