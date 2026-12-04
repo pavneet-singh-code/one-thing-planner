@@ -12,12 +12,13 @@ import { TaskRow } from './Tasks';
 
 export function tasksOn(store: Store, day: string) {
   return store.tasks
-    .filter((t) => t.due === day || (!t.due && t.remindAt && ymd(new Date(t.remindAt)) === day))
+    .filter((t) => t.due === day || (!t.due && t.remindAt && ymd(new Date(t.remindAt)) === day)
+      || (!t.due && !t.remindAt && t.status === 'done' && !!t.doneAt && ymd(new Date(t.doneAt)) === day))
     .sort((a, b) => rank(a) - rank(b) || (a.remindAt ?? '').localeCompare(b.remindAt ?? ''));
 }
 const rank = (t: Task) => (t.kind === 'exam' || t.kind === 'placement' ? 0 : t.kind === 'deadline' ? 1 : t.status === 'done' ? 3 : 2);
 const subjectsOn = (store: Store, day: string) => store.subjects.filter((s) => s.examDate === day && s.kind !== 'course');
-const markKind = (s: Subject): Kind => (s.kind === 'project' ? 'deadline' : (s.kind as Kind));
+const markKind = (s: Subject): Kind => (s.kind === 'project' ? 'deadline' : (s.kind as Kind));  // 'other' maps to the 'other' task kind
 
 /** One day: exam/placement markers, then tasks. Tasks can be dragged to another day. */
 function DayColumn({ store, day, compact, drag, goTo, filter }: {
@@ -104,7 +105,7 @@ function useDayDrop(store: Store) {
     const t = store.tasks.find((x) => x.id === id);
     if (!t || t.due === day) return;
     const moveOne = () => { store.actions.moveToDay(t, day); toast(`Moved to ${fmtDay(day)}.`); };
-    if (t.kind !== 'study' && t.status !== 'done' && t.due) {
+    if (t.kind !== 'study' && t.kind !== 'other' && t.status !== 'done' && t.due) {
       const group = store.tasks.filter((x) => x.subject === t.subject && x.folder === t.folder);
       if (group.some((x) => x.id !== t.id && x.status !== 'done' && x.due && !x.repeat)) {
         setReq({ title: t.folder ? `${t.subject || 'No subject'} › ${t.folder}` : t.subject || 'These tasks', tasks: group, from: t.due, to: day, only: { label: 'Just move this one', run: moveOne } });
@@ -151,7 +152,7 @@ export function Countdown({ s, onClick }: { s: Subject; onClick?: () => void }) 
   return (
     <button className={'countdown k-' + s.kind} onClick={onClick}>
       <b>{n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : `${n} days`}</b>
-      <span>until {s.name} {s.kind === 'placement' ? 'placement' : s.kind === 'project' ? 'is due' : 'exam'} · {fmtShort(s.examDate!)}</span>
+      <span>until {s.name} {s.kind === 'placement' ? 'placement' : s.kind === 'project' || s.kind === 'other' ? 'is due' : 'exam'} · {fmtShort(s.examDate!)}</span>
     </button>
   );
 }

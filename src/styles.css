@@ -8,7 +8,7 @@
   --s0b: #dcebff; --s0i: #2a62c9; --s1b: #d9f5e3; --s1i: #1f8a4c; --s2b: #ffe6d6; --s2i: #d2551f;
   --s3b: #ece2ff; --s3i: #7344d6; --s4b: #fff1c7; --s4i: #a67700; --s5b: #ffe0ec; --s5i: #cc3a72;
   /* date types: exam / placement / deadline */
-  --exb: #fde2df; --exi: #d23a2f; --plb: #e4e6ff; --pli: #3f46c9; --dlb: #fdeccc; --dli: #b26a00;
+  --exb: #fde2df; --exi: #d23a2f; --plb: #e4e6ff; --pli: #3f46c9; --dlb: #fdeccc; --dli: #b26a00; --otb: #d9f3ee; --oti: #0f7c6c;
   --f-display: "Outfit", ui-sans-serif, system-ui, sans-serif;
   --f-body: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --r-lg: 26px; --r: 16px; --r-sm: 12px;
@@ -22,7 +22,7 @@
     --shadow: 0 1px 2px rgb(0 0 0 / .3), 0 8px 24px rgb(0 0 0 / .25);
     --s0b: #1d2b40; --s0i: #9cc2ff; --s1b: #1b3326; --s1i: #8fdcaf; --s2b: #3a2419; --s2i: #ffb08e;
     --s3b: #2b2340; --s3i: #c7b0ff; --s4b: #352d14; --s4i: #f2d27a; --s5b: #3a1f2a; --s5i: #ffa3c2;
-    --exb: #401d1a; --exi: #ff8c82; --plb: #22264a; --pli: #9fa8ff; --dlb: #3a2a0f; --dli: #f5bf5c;
+    --exb: #401d1a; --exi: #ff8c82; --plb: #22264a; --pli: #9fa8ff; --dlb: #3a2a0f; --dli: #f5bf5c; --otb: #12322d; --oti: #5fd3bf;
     color-scheme: dark;
 }
 
@@ -192,7 +192,7 @@ summary::-webkit-details-marker { display: none; }
 .s0 { --sb: var(--s0b); --si: var(--s0i); } .s1 { --sb: var(--s1b); --si: var(--s1i); } .s2 { --sb: var(--s2b); --si: var(--s2i); }
 .s3 { --sb: var(--s3b); --si: var(--s3i); } .s4 { --sb: var(--s4b); --si: var(--s4i); } .s5 { --sb: var(--s5b); --si: var(--s5i); }
 .s-none { --sb: var(--field); --si: var(--ink); }
-.k-exam { --sb: var(--exb); --si: var(--exi); } .k-placement { --sb: var(--plb); --si: var(--pli); } .k-deadline { --sb: var(--dlb); --si: var(--dli); }
+.k-exam { --sb: var(--exb); --si: var(--exi); } .k-placement { --sb: var(--plb); --si: var(--pli); } .k-deadline { --sb: var(--dlb); --si: var(--dli); } .k-other { --sb: var(--otb); --si: var(--oti); }
 .k-none { --sb: var(--field); --si: var(--muted); }
 .seg button.on[class*="k-"], .pill.on[class*="k-"] { background: var(--si); border-color: var(--si); color: var(--card); }
 .dot.big { width: 12px; height: 12px; }
@@ -520,3 +520,7 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 .job-tags span { font-size: .75rem; background: var(--field); border-radius: 99px; padding: 2px 10px; color: var(--muted); font-weight: 600; }
 .job-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .job-actions button, .job-actions a { min-height: 36px; padding: 6px 12px; font-size: .85rem; display: inline-flex; align-items: center; gap: 5px; }
+.toast { display: flex; align-items: center; gap: 12px; justify-content: center; }
+.toast-act { background: transparent; color: var(--accent); min-height: 0; padding: 2px 4px; font-weight: 800; text-transform: uppercase; font-size: .82rem; letter-spacing: .03em; }
+.del-confirm { background: var(--bad); color: #fff; }
+.subject-del { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }

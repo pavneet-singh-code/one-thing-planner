@@ -5,7 +5,7 @@ import { daysBetween, today } from './dates';
 export function progressOf(tasks: Task[], s: Pick<Subject, 'name' | 'topics' | 'examDate'>) {
   const td = today();
   // the exam / placement / deadline markers themselves are events, not work to finish
-  const all = tasks.filter((t) => t.subject === s.name && (t.kind === 'study' || t.kind === 'deadline'));
+  const all = tasks.filter((t) => t.subject === s.name && (t.kind === 'study' || t.kind === 'deadline' || t.kind === 'other'));
   const done = all.filter((t) => t.status === 'done').length;
   const dueByNow = all.filter((t) => t.due && t.due < td).length; // tasks that should be finished before today
   const overdue = all.filter((t) => t.status !== 'done' && t.due && t.due < td).length;

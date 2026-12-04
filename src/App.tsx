@@ -21,7 +21,7 @@ const isTab = (t: string | null): t is string => !!t && PAGES.includes(t);
 
 export default function App() {
   const store = useStore();
-  const toastMsg = useToast();
+  const { toast: toastNow, close: closeToast } = useToast();
   const [editing, setEditing] = useState<EditRequest | null>(null);
   const [tab, setTabState] = useState(() => {
     try { const t = localStorage.getItem('onething.tab'); return isTab(t) ? t : 'home'; } catch { return 'home'; }
@@ -109,7 +109,12 @@ export default function App() {
         </main>
 
         {editing && <TaskEditor key={'task' in editing ? editing.task.id : 'new'} store={store} req={editing} onClose={() => setEditing(null)} />}
-        {toastMsg && <div className="toast" role="status">{toastMsg}</div>}
+        {toastNow && (
+          <div className="toast" role="status">
+            <span>{toastNow.msg}</span>
+            {toastNow.action && <button className="toast-act" onClick={() => { toastNow.action!.run(); closeToast(); }}>{toastNow.action.label}</button>}
+          </div>
+        )}
       </div>
     </EditContext.Provider>
   );

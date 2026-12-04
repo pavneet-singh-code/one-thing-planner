@@ -6,6 +6,7 @@ export const KINDS: { id: Kind; label: string; hint: string }[] = [
   { id: 'exam', label: 'Exam', hint: 'An exam or test date' },
   { id: 'placement', label: 'Placement', hint: 'Drive, online test or interview' },
   { id: 'deadline', label: 'Deadline', hint: 'Assignment, form or submission due' },
+  { id: 'other', label: 'Other work', hint: 'Anything that isn’t study: side projects, errands, chores' },
 ];
 export const kindLabel = (k: Kind) => KINDS.find((x) => x.id === k)?.label ?? 'Study';
 
@@ -14,6 +15,7 @@ export const SUBJECT_KINDS: { id: SubjectKind; label: string }[] = [
   { id: 'placement', label: 'Placement' },
   { id: 'project', label: 'Project' },
   { id: 'course', label: 'Course' },
+  { id: 'other', label: 'Other work' },
 ];
 /** Calendar / tag label for a subject's date */
 export const subjectDateLabel = (k: SubjectKind) => (k === 'placement' ? 'Placement' : k === 'exam' ? 'Exam' : k === 'project' ? 'Project due' : 'Finish by');

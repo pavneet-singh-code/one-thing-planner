@@ -35,7 +35,13 @@ export function Chips({ t }: { t: Task }) {
   );
 }
 
-export function TaskRow({ t, store, lead, extra }: { t: Task; store: Store; lead?: React.ReactNode; extra?: React.ReactNode }) {
+export function DeleteTask({ t, store }: { t: Task; store: Store }) {
+  const [sure, setSure] = useState(false);
+  if (!sure) return <button className="icon-btn" aria-label={`Delete "${t.title}"`} title="Delete" onClick={() => { setSure(true); setTimeout(() => setSure(false), 4000); }}><Icon name="trash" size={16} /></button>;
+  return <button className="soft sm del-confirm" onClick={() => { store.actions.remove(t); toast('Task deleted.'); }}>Delete?</button>;
+}
+
+export function TaskRow({ t, store, lead, extra, deletable }: { t: Task; store: Store; lead?: React.ReactNode; extra?: React.ReactNode; deletable?: boolean }) {
   const edit = useEditor();
   const done = t.status === 'done';
   return (
@@ -48,7 +54,7 @@ export function TaskRow({ t, store, lead, extra }: { t: Task; store: Store; lead
         <span className="t">{t.title}</span>
         <Chips t={t} />
       </div>
-      <div className="btns">{extra}</div>
+      <div className="btns">{extra}{deletable && <DeleteTask t={t} store={store} />}</div>
     </div>
   );
 }
@@ -204,7 +210,7 @@ export function TodayList({ store, goTo }: { store: Store; goTo: (tab: string) =
           );
         })}
         {todays.slice(TODAY_LIMIT).map((t) => (
-          <TaskRow key={t.id} t={t} store={store} extra={<button className="soft sm" onClick={() => actions.park(t)}>Later</button>} />
+          <TaskRow key={t.id} t={t} store={store} deletable extra={<button className="soft sm" onClick={() => actions.park(t)}>Later</button>} />
         ))}
       </div>
     </section>
@@ -367,6 +373,7 @@ export function TasksPanel({ store }: { store: Store }) {
           {subjects.map((s) => <button key={s} className={'pill ' + (subj === s ? 'on' : '')} onClick={() => { setSubj(subj === s ? '' : s); setSel(null); }}><i className={'dot ' + subjectClass(s)} />{s}</button>)}
         </div>
       )}
+      {subj && <SubjectDelete key={subj} name={subj} store={store} onDone={() => setSubj('')} />}
       {progress.length > 0 && !q && !sel && (
         <div className="progress-grid">
           {progress.filter((p) => !subj || p.s === subj).map((p) => (
@@ -386,7 +393,7 @@ export function TasksPanel({ store }: { store: Store }) {
       <section className="card">
         <div className="section-head"><h2>Today</h2><span className="muted small">{todays.length}/{TODAY_LIMIT}</span></div>
         <div className="list">
-          {tt.length ? tt.map((t) => <TaskRow key={t.id} t={t} store={store} extra={<button className="soft sm" onClick={() => actions.park(t)}>Later</button>} />)
+          {tt.length ? tt.map((t) => <TaskRow key={t.id} t={t} store={store} deletable extra={<button className="soft sm" onClick={() => actions.park(t)}>Later</button>} />)
             : <p className="empty">Nothing here.</p>}
         </div>
       </section>
@@ -394,18 +401,38 @@ export function TasksPanel({ store }: { store: Store }) {
       <section className="card">
         <div className="section-head"><h2>Later</h2><span className="muted small">{sel ? `${lt.length} in this folder` : `${laters.length} parked`}</span></div>
         <div className="list">
-          {lt.length ? lt.map((t) => <TaskRow key={t.id} t={t} store={store} extra={<button className="soft sm" onClick={() => actions.moveToday(t)}>Today</button>} />)
+          {lt.length ? lt.map((t) => <TaskRow key={t.id} t={t} store={store} deletable extra={<button className="soft sm" onClick={() => actions.moveToday(t)}>Today</button>} />)
             : <p className="empty">{laters.length ? 'No matches.' : 'Nothing parked. New tasks land here.'}</p>}
         </div>
       </section>
 
-      <details className="card" open={!!sel}>
-        <summary><h2 style={{ display: 'inline' }}>Done</h2> <span className="muted small">({dt.length}) · tap Revise to schedule a revision</span></summary>
+      <details className="card" open>
+        <summary><h2 style={{ display: 'inline' }}>Done</h2> <span className="muted small">({dt.length}) · tap the green tick to undo · Revise schedules a revision</span></summary>
         <div className="list" style={{ marginTop: 10 }}>
-          {dt.slice(0, 80).map((t) => <TaskRow key={t.id} t={t} store={store} extra={<RevisePicker t={t} store={store} />} />)}
+          {dt.slice(0, 80).map((t) => <TaskRow key={t.id} t={t} store={store} deletable extra={<RevisePicker t={t} store={store} />} />)}
           {!dt.length && <p className="empty">Nothing finished yet.</p>}
         </div>
       </details>
+    </div>
+  );
+}
+
+/** Delete the selected subject: with its tasks, or keep the tasks and just drop the subject name. */
+function SubjectDelete({ name, store, onDone }: { name: string; store: Store; onDone: () => void }) {
+  const [sure, setSure] = useState(false);
+  const n = store.tasks.filter((t) => t.subject === name).length;
+  if (!sure) return <div className="subject-del"><button className="soft sm" onClick={() => setSure(true)}><Icon name="trash" size={14} /> Delete subject “{name}”</button></div>;
+  const go = (withTasks: boolean) => {
+    store.actions.deleteSubjectByName(name, withTasks);
+    toast(withTasks ? `Deleted ${name} and its ${n} tasks.` : `Deleted ${name}. Its tasks are kept without a subject.`);
+    onDone();
+  };
+  return (
+    <div className="subject-del">
+      <span className="muted small">Delete “{name}”?</span>
+      <button className="soft sm del-confirm" onClick={() => go(true)}>With its {n} task{n === 1 ? '' : 's'}</button>
+      <button className="soft sm" onClick={() => go(false)}>Keep the tasks</button>
+      <button className="soft sm" onClick={() => setSure(false)}>Cancel</button>
     </div>
   );
 }

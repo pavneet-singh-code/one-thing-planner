@@ -1,7 +1,7 @@
 export type Status = 'later' | 'today' | 'done';
-export type Kind = 'study' | 'exam' | 'placement' | 'deadline';
+export type Kind = 'study' | 'exam' | 'placement' | 'deadline' | 'other';
 export type Repeat = '' | 'daily' | 'weekdays' | 'weekly' | `days:${string}`;
-export type SubjectKind = 'course' | 'exam' | 'placement' | 'project';
+export type SubjectKind = 'course' | 'exam' | 'placement' | 'project' | 'other';
 export interface Topic { title: string; done: boolean }
 export interface Subject { id: string; name: string; kind: SubjectKind; examDate: string | null; topics: Topic[]; fileName: string }
 export interface Step { text: string; done: boolean }
@@ -94,7 +94,7 @@ function normalizeState(s: AppState): AppState {
   const tasks = arr<Task>(s?.tasks).filter((t) => t && typeof t.id === 'string').map((t) => ({
     ...t,
     title: txt(t.title) || '(untitled)', subject: txt(t.subject), folder: txt(t.folder), notes: txt(t.notes), link: txt(t.link),
-    kind: (['study', 'exam', 'placement', 'deadline'].includes(t.kind) ? t.kind : 'study') as Kind,
+    kind: (['study', 'exam', 'placement', 'deadline', 'other'].includes(t.kind) ? t.kind : 'study') as Kind,
     repeat: (typeof t.repeat === 'string' ? t.repeat : '') as Repeat,
     status: (['later', 'today', 'done'].includes(t.status) ? t.status : 'later') as Status,
     due: typeof t.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.due) ? t.due : null,
@@ -108,7 +108,7 @@ function normalizeState(s: AppState): AppState {
   const subjects = arr<Subject>(s?.subjects).filter((x) => x && typeof x.name === 'string').map((x) => ({
     ...x, topics: arr<Topic>(x.topics).filter((t) => t && typeof t.title === 'string'), fileName: txt(x.fileName),
     examDate: typeof x.examDate === 'string' ? x.examDate : null,
-    kind: (['course', 'exam', 'placement', 'project'].includes(x.kind) ? x.kind : 'course') as SubjectKind,
+    kind: (['course', 'exam', 'placement', 'project', 'other'].includes(x.kind) ? x.kind : 'course') as SubjectKind,
   }));
   const focus = arr<FocusDay>(s?.focus).filter((f) => f && typeof f.day === 'string').map((f) => ({ day: f.day, minutes: Number(f.minutes) || 0 }));
   return { ...s, tasks, subjects, focus, newJobs: Number(s?.newJobs) || 0, jobsKey: !!s?.jobsKey, ai: !!s?.ai, push: !!s?.push, vapidPublicKey: txt(s?.vapidPublicKey) };

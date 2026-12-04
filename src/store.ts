@@ -3,17 +3,22 @@ import { api, ApiError, newId, type AppState, type Kind, type Repeat, type Subje
 import { addDays, latestRepeat, nextRepeat, pendingDays, today, ymd } from './dates';
 
 /* ---------- toast ---------- */
-type ToastFn = (msg: string) => void;
+export type ToastAction = { label: string; run: () => void };
+type ToastFn = (msg: string, action?: ToastAction) => void;
 let toastListener: ToastFn = () => {};
-export const toast: ToastFn = (m) => toastListener(m);
+export const toast: ToastFn = (m, action) => toastListener(m, action);
 export function useToast() {
-  const [msg, setMsg] = useState('');
+  const [cur, setCur] = useState<{ msg: string; action?: ToastAction } | null>(null);
   const t = useRef<number>(undefined);
   useEffect(() => {
-    toastListener = (m) => { setMsg(m); clearTimeout(t.current); t.current = window.setTimeout(() => setMsg(''), 3000); };
+    toastListener = (msg, action) => {
+      setCur({ msg, action }); clearTimeout(t.current);
+      t.current = window.setTimeout(() => setCur(null), action ? 7000 : 3000); // longer when there's something to undo
+    };
     return () => { toastListener = () => {}; };
   }, []);
-  return msg;
+  const close = useCallback(() => { clearTimeout(t.current); setCur(null); }, []);
+  return { toast: cur, close };
 }
 
 export const TODAY_LIMIT = 3;
@@ -106,17 +111,19 @@ export function useStore() {
       },
       complete(t: Task) {
         patch(t.id, { status: 'done', doneAt: new Date().toISOString() });
+        let undo: ToastAction = { label: 'Undo', run: () => patch(t.id, { status: t.status, doneAt: null }) };
         if (t.repeat) {
           // Repeating task: queue the next one, same details, fresh steps.
           const due = nextRepeat(t.due ?? today(), t.repeat);
           const shift = t.due ? (new Date(due + 'T12:00').getTime() - new Date(t.due + 'T12:00').getTime()) : 0;
           const remindAt = t.remindAt ? new Date(new Date(t.remindAt).getTime() + (shift || 86400000)).toISOString() : null;
-          a.add([{ title: t.title, subject: t.subject, folder: t.folder, notes: t.notes, kind: t.kind, link: t.link, repeat: t.repeat, est: t.est, due, remindAt }])
-            .then(([n]) => { if (t.steps.length) patch(n.id, { steps: t.steps.map((s) => ({ ...s, done: false })) }); });
+          const next = a.add([{ title: t.title, subject: t.subject, folder: t.folder, notes: t.notes, kind: t.kind, link: t.link, repeat: t.repeat, est: t.est, due, remindAt }]);
+          next.then(([n]) => { if (t.steps.length) patch(n.id, { steps: t.steps.map((s) => ({ ...s, done: false })) }); });
+          undo = { label: 'Undo', run: () => { patch(t.id, { status: t.status, doneAt: null }); next.then(([n]) => a.remove(n)); } };
           const left = pendingDays(due, t.repeat);
           const when = new Date(due + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
-          toast(left > 1 ? `Done. Next: ${when}. ${left} days of this are still pending.` : left === 1 ? `Done. Next one (${when}) is due now.` : `Done. Next one is on ${when}.`);
-        } else toast('Done. Nice work.');
+          toast(left > 1 ? `Done. Next: ${when}. ${left} days of this are still pending.` : left === 1 ? `Done. Next one (${when}) is due now.` : `Done. Next one is on ${when}.`, undo);
+        } else toast('Done. Nice work.', undo);
       },
       /** Repeating task that fell behind: drop the missed days and jump to the latest scheduled day (usually today). */
       skipMissed(t: Task) {
@@ -175,6 +182,22 @@ export function useStore() {
       async remove(t: Task) {
         setState((s) => s && { ...s, tasks: s.tasks.filter((x) => x.id !== t.id) });
         try { await api.deleteTask(t.id); } catch (e) { fail(e); }
+      },
+      /** Delete a subject everywhere: its subject card (if it has one) and, if asked, every task filed under it. */
+      async deleteSubjectByName(name: string, withTasks: boolean) {
+        const st = stateRef.current;
+        const subj = st?.subjects.find((x) => x.name === name);
+        const tasks = withTasks ? (st?.tasks ?? []).filter((t) => t.subject === name) : [];
+        setState((s) => s && {
+          ...s,
+          subjects: s.subjects.filter((x) => x.name !== name),
+          tasks: withTasks ? s.tasks.filter((t) => t.subject !== name) : s.tasks.map((t) => (t.subject === name ? { ...t, subject: '' } : t)),
+        });
+        try {
+          if (subj) await api.deleteSubject(subj.id);
+          if (withTasks) await Promise.all(tasks.map((t) => api.deleteTask(t.id)));
+          else await Promise.all((st?.tasks ?? []).filter((t) => t.subject === name).map((t) => api.updateTask(t.id, { subject: '' })));
+        } catch (e) { fail(e); }
       },
       setSteps: (t: Task, steps: Task['steps']) => patch(t.id, { steps }),
       edit(t: Task, p: Partial<Pick<Task, 'title' | 'subject' | 'folder' | 'notes' | 'due' | 'est' | 'remindAt' | 'steps' | 'kind' | 'link' | 'repeat'>>) {

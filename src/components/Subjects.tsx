@@ -289,7 +289,11 @@ function SubjectSheet({ store, subject, onClose }: { store: Store; subject: Subj
 
         <div className="sheet-foot">
           {!isNew && (confirmDel
-            ? <button className="soft danger" onClick={() => { store.actions.deleteSubject(subject); close(); }}>Delete subject? (tasks stay)</button>
+            ? <div className="subject-del">
+                {tasks.length > 0 && <button className="soft del-confirm" onClick={() => { store.actions.deleteSubjectByName(subject.name, true); toast(`Deleted ${subject.name} and its ${tasks.length} tasks.`); close(); }}>Delete with its {tasks.length} tasks</button>}
+                <button className="soft danger" onClick={() => { store.actions.deleteSubject(subject); close(); }}>{tasks.length ? 'Delete, keep tasks' : 'Delete subject?'}</button>
+                <button className="soft" onClick={() => setConfirmDel(false)}>Cancel</button>
+              </div>
             : <button className="icon-btn danger" aria-label="Delete subject" onClick={() => setConfirmDel(true)}><Icon name="trash" /></button>)}
           <button className="primary" disabled={!name.trim() || busy} onClick={save}>
             {plan && keepers(plan.tasks).length ? `Save + add ${keepers(plan.tasks).length} tasks` : 'Save'}

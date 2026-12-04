@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Task } from '../api';
 import { addDays, daysBetween, fmtDay, today } from '../dates';
+import { kindLabel } from '../kinds';
 import { toast, type Store } from '../store';
 import { Icon } from './Icon';
 
@@ -115,7 +116,7 @@ export function Reschedule({ store, title, tasks, fallbackEnd, fromEnd, initialE
                 const d = moves.get(t.id);
                 return (
                   <li key={t.id} className={d ? 'moves' : ''}>
-                    <span className="mp-title">{t.kind !== 'study' && <b>{t.kind === 'deadline' ? 'Deadline: ' : t.kind === 'exam' ? 'Exam: ' : 'Placement: '}</b>}{t.title}</span>
+                    <span className="mp-title">{t.kind !== 'study' && <b>{kindLabel(t.kind)}: </b>}{t.title}</span>
                     <span className="mp-dates">{fmtDay(t.due!)}{d && <> <Icon name="right" size={12} /> <b>{fmtDay(d)}</b></>}</span>
                   </li>
                 );

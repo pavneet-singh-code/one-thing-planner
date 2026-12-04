@@ -36,10 +36,10 @@ const int = (v: unknown, min: number, max: number, dflt: number) => {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt;
 };
 const STATUSES = new Set(['later', 'today', 'done']);
-const KINDS = new Set(['study', 'exam', 'placement', 'deadline']);
+const KINDS = new Set(['study', 'exam', 'placement', 'deadline', 'other']);
 const REPEATS = new Set(['', 'daily', 'weekdays', 'weekly']);
 const DAYS_RULE = /^days:[0-6](,[0-6]){0,6}$/;
-const SUBJECT_KINDS = new Set(['course', 'exam', 'placement', 'project']);
+const SUBJECT_KINDS = new Set(['course', 'exam', 'placement', 'project', 'other']);
 const kind = (v: unknown) => (KINDS.has(v as string) ? (v as string) : 'study');
 const repeat = (v: unknown) => {
   const s = typeof v === 'string' ? v : '';
