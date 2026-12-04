@@ -5,6 +5,7 @@ import { currentSubscription, disablePush, enablePush, pushSupported } from '../
 import { getName, setName, toast, type Store } from '../store';
 import { getTheme, setTheme, type Theme } from '../theme';
 import { Icon } from './Icon';
+import { NumberField } from './NumberField';
 import { checkLinks, fromAi, fromTask, keepers, PlanReview, toFields, type Plan } from './Proposal';
 
 /* ---------- AI ---------- */
@@ -125,7 +126,7 @@ export function AiPanel({ store }: { store: Store }) {
               placeholder="e.g. NALR exam: Partnerships, Coding-decoding, Mixture & alligation, Percentage. One PDF per topic; I'm weakest at mixtures." />
           </label>
           <label className="f">Deadline<input type="date" value={deadline} onChange={(e) => setDeadline(e.target.value)} /></label>
-          <label className="f">Hours / day<input type="number" min={0.5} max={12} step={0.5} value={hours} onChange={(e) => setHours(Number(e.target.value) || 2)} /></label>
+          <label className="f">Hours / day<NumberField min={0.5} max={12} step={0.5} value={hours} onChange={setHours} /></label>
           <label className="f wide">Subject / project<input maxLength={40} list="aiSubj" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="e.g. DNN or Video editor app" /></label>
           <label className="f wide">Folder for this plan<input maxLength={60} list="aiFolder" value={folder} onChange={(e) => setFolder(e.target.value)} placeholder="e.g. Viva, Exam, Assignment 2" /></label>
           <datalist id="aiSubj">{subjects.map((s) => <option key={s} value={s} />)}</datalist>
@@ -191,7 +192,7 @@ export function AiPanel({ store }: { store: Store }) {
           <p className="muted small" style={{ margin: '4px 0 0' }}>The AI looks at deadlines and time estimates and picks what matters most today.</p>
         </div>
         <div className="grid"><label className="f wide">Time I have today (hours)
-          <input type="number" min={0.5} max={14} step={0.5} value={dayHours} onChange={(e) => setDayHours(Number(e.target.value) || 3)} /></label></div>
+          <NumberField min={0.5} max={14} step={0.5} value={dayHours} onChange={setDayHours} /></label></div>
         <div className="actions"><button className="primary" disabled={busyDay} onClick={planDay}>{busyDay ? 'Thinking…' : 'Plan my day'}</button></div>
         {dayPlan && (
           <div className="proposal">

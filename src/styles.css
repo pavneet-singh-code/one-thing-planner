@@ -524,3 +524,11 @@ body.is-dragging, body.is-dragging * { cursor: grabbing !important; }
 .toast-act { background: transparent; color: var(--accent); min-height: 0; padding: 2px 4px; font-weight: 800; text-transform: uppercase; font-size: .82rem; letter-spacing: .03em; }
 .del-confirm { background: var(--bad); color: #fff; }
 .subject-del { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* Save buttons that stay on screen */
+.sheet { overflow: auto; }
+.sheet-foot { position: sticky; bottom: 0; z-index: 4; background: var(--card); margin: 0 -20px -20px; padding: 12px 20px calc(12px + env(safe-area-inset-bottom)); }
+.save-bar { position: sticky; bottom: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--card) 96%, transparent);
+  backdrop-filter: blur(8px); border-top: 1px solid var(--rule); box-shadow: 0 -8px 24px -12px rgb(0 0 0 / .2); }
+.tp-bar .primary.sm { min-height: 34px; padding: 6px 14px; font-size: .85rem; display: inline-flex; align-items: center; gap: 5px; }

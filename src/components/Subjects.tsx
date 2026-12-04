@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { api, newId, type Subject, type SubjectKind, type Task, type Topic } from '../api';
 import { daysBetween, fmtDay, today } from '../dates';
 import { SUBJECT_KINDS } from '../kinds';
+import { NumberField } from './NumberField';
 import { fmtMins, progressOf } from '../progress';
 import { toast, type Store } from '../store';
 import { subjectClass } from '../subjects';
@@ -216,7 +217,7 @@ function SubjectSheet({ store, subject, onClose }: { store: Store; subject: Subj
                 <textarea maxLength={8000} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder="Unit 1: Percentages…" style={{ marginTop: 8 }} />
               </details>
               <div className="inline-form">
-                <label className="f" style={{ flex: '0 1 140px' }}>Hours / day<input type="number" min={0.5} max={12} step={0.5} value={hours} onChange={(e) => setHours(Number(e.target.value) || 2)} /></label>
+                <label className="f" style={{ flex: '0 1 140px' }}>Hours / day<NumberField min={0.5} max={12} step={0.5} value={hours} onChange={setHours} /></label>
                 <label className="check-line" style={{ flex: '1 1 200px', paddingBottom: 10 }}><input type="checkbox" checked={wantPlan} onChange={(e) => setWantPlan(e.target.checked)} />Also make a study plan{examDate ? ` until ${fmtDay(examDate)}` : ''}</label>
               </div>
               <div className="actions">

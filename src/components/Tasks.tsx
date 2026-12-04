@@ -8,6 +8,7 @@ import { subjectClass } from '../subjects';
 import { FocusTimer } from './FocusTimer';
 import { HeroArt, Sprig } from './Hero';
 import { Icon } from './Icon';
+import { NumberField } from './NumberField';
 import { RepeatPicker } from './RepeatPicker';
 import { endDateOf, Reschedule } from './Reschedule';
 import { useEditor } from './TaskEditor';
@@ -503,7 +504,7 @@ export function Routines({ store }: { store: Store }) {
           <div className="grid">
             <label className="f">Starts<input type="date" value={start} onChange={(e) => setStart(e.target.value)} /></label>
             <label className="f">Remind at<input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
-            <label className="f">Minutes<input type="number" min={5} max={600} step={5} value={est} onChange={(e) => setEst(Number(e.target.value) || 30)} /></label>
+            <label className="f">Minutes<NumberField min={5} max={600} step={5} value={est} onChange={setEst} /></label>
             <label className="f">Subject<input maxLength={40} list="routSubj" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="TCS NQT" /></label>
           </div>
           <datalist id="routSubj">{subjects.map((s) => <option key={s} value={s} />)}</datalist>

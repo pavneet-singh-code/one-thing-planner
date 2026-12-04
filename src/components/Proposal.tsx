@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { api, type Kind, type Repeat, type Task } from '../api';
 import { today, toLocalInput } from '../dates';
 import { KINDS } from '../kinds';
+import { NumberField } from './NumberField';
 import { toast, type Store } from '../store';
 import { Icon } from './Icon';
 import { RepeatPicker } from './RepeatPicker';
@@ -58,7 +59,7 @@ function Row({ t, onChange, onRemove, subjects, deadline }: { t: Proposal; onCha
         {t.keep && t.date && t.date < today() && !t.srcId && <span className="warn-chip">Date is in the past</span>}
         <div className="prop-row">
           <input type="date" aria-label="Day" value={t.date} onChange={(e) => onChange({ date: e.target.value })} />
-          <label className="mins"><input type="number" aria-label="Minutes" min={5} max={600} step={5} value={t.minutes} onChange={(e) => onChange({ minutes: Number(e.target.value) || 30 })} /> min</label>
+          <label className="mins"><NumberField aria-label="Minutes" min={5} max={600} step={5} value={t.minutes} onChange={(n) => onChange({ minutes: n })} /> min</label>
           <select className="mini" aria-label="Type" value={t.kind} onChange={(e) => onChange({ kind: e.target.value as Kind })}>
             {KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
           </select>

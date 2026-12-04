@@ -5,6 +5,7 @@ import { KINDS, kindLabel, repeatLabel } from '../kinds';
 import { TODAY_LIMIT, toast, type Store } from '../store';
 import { subjectClass } from '../subjects';
 import { Icon } from './Icon';
+import { NumberField } from './NumberField';
 import { RepeatPicker } from './RepeatPicker';
 import { RevisePicker } from './Tasks';
 
@@ -103,7 +104,7 @@ export function TaskEditor({ store, req, onClose }: { store: Store; req: EditReq
       <label className="f full">Minutes
         <div className="seg">
           {[15, 30, 45, 60, 90].map((m) => <button type="button" key={m} className={est === m ? 'on' : ''} onClick={() => setEst(m)}>{m}</button>)}
-          <input aria-label="Custom minutes" type="number" min={5} max={600} step={5} value={est} onChange={(e) => setEst(Number(e.target.value) || 30)} />
+          <NumberField aria-label="Custom minutes" min={5} max={600} step={5} value={est} onChange={setEst} />
         </div>
       </label>
       <div className="f full"><span>Repeat</span><RepeatPicker value={repeat} onChange={setRepeat} /></div>
@@ -167,6 +168,14 @@ export function TaskEditor({ store, req, onClose }: { store: Store; req: EditReq
   /* ---------- existing task: its own page ---------- */
   const t = existing;
   const stepsDone = steps.filter((s) => s.done).length;
+  const dirty = JSON.stringify(pick(t)) !== JSON.stringify(pick({ ...t, ...fields() } as Task));
+  const saveNow = (thenClose: boolean) => {
+    const err = problem();
+    if (err) { toast(err); return; }
+    store.actions.edit(t, fields());
+    toast('Saved.');
+    if (thenClose) { skipSave.current = true; close(); }
+  };
   const statusLabel = t.status === 'done' ? `Done${t.doneAt ? ' · ' + fmtDay(t.doneAt.slice(0, 10)) : ''}` : t.status === 'today' ? (store.todays[0]?.id === t.id ? 'Now' : 'Today') : 'Later';
   return (
     <dialog ref={ref} className="sheet task-page" onCancel={(e) => { e.preventDefault(); close(); }}>
@@ -177,6 +186,7 @@ export function TaskEditor({ store, req, onClose }: { store: Store; req: EditReq
             {subject.trim() ? <span className={'tag ' + subjectClass(subject.trim())}>{subject.trim()}</span> : <span className="muted small">No subject</span>}
             {folder.trim() && <><Icon name="right" size={12} className="muted" /><span className="folder-chip"><Icon name="folder" size={13} />{folder.trim()}</span></>}
           </div>
+          {dirty && !confirmDel && <button type="button" className="primary sm" onClick={() => saveNow(false)}><Icon name="check" size={15} /> Save</button>}
           {confirmDel
             ? <button type="button" className="soft sm danger" onClick={() => act(() => store.actions.remove(t), false)}>Delete for good?</button>
             : <button type="button" className="icon-btn danger" aria-label="Delete task" onClick={() => setConfirmDel(true)}><Icon name="trash" /></button>}
@@ -234,8 +244,14 @@ export function TaskEditor({ store, req, onClose }: { store: Store; req: EditReq
               <div><RevisePicker t={t} store={store} /></div>
             </section>
           )}
-          <p className="muted small tp-foot">Added {fmtDay(t.createdAt.slice(0, 10))}. Changes save when you go back.</p>
+          <p className="muted small tp-foot">Added {fmtDay(t.createdAt.slice(0, 10))}. Changes also save when you go back.</p>
         </div>
+        {dirty && (
+          <div className="save-bar">
+            <span className="muted small">Unsaved changes</span>
+            <button type="button" className="primary" onClick={() => saveNow(true)}><Icon name="check" size={16} /> Save changes</button>
+          </div>
+        )}
       </div>
     </dialog>
   );
