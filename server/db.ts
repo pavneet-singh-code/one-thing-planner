@@ -68,6 +68,11 @@ create table if not exists jobs (
 );
 create index if not exists jobs_found_idx on jobs (found_at desc);
 
+-- Repair lists that an older version stored as JSON text ("[...]" as a string) instead of a real list.
+update tasks    set steps  = (steps  #>> '{}')::jsonb where jsonb_typeof(steps)  = 'string';
+update subjects set topics = (topics #>> '{}')::jsonb where jsonb_typeof(topics) = 'string';
+update jobs     set tags   = (tags   #>> '{}')::jsonb where jsonb_typeof(tags)   = 'string';
+
 create table if not exists alarms (
   id      text primary key,
   at      timestamptz not null,

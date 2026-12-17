@@ -35,6 +35,9 @@ const int = (v: unknown, min: number, max: number, dflt: number) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : dflt;
 };
+// JSON values go in as text and are cast in SQL. Passed straight to a jsonb column, postgres.js
+// encodes the already-encoded string again and the column ends up holding a string, not a list.
+const J = (n: number) => `$${n}::text::jsonb`;
 const STATUSES = new Set(['later', 'today', 'done']);
 const KINDS = new Set(['study', 'exam', 'placement', 'deadline', 'other']);
 const REPEATS = new Set(['', 'daily', 'weekdays', 'weekly']);
@@ -118,7 +121,7 @@ app.post('/jobs/ingest', async (c) => {
       const keep = (col: string) => `${col} = coalesce(nullif(excluded.${col}, ''), jobs.${col})`;
       await d.q(
         `insert into jobs (id, title, company, location, url, source, salary, posted, apply_by, summary, tags, match)
-         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,${J(11)},$12)
          on conflict (id) do update set title = excluded.title,
            ${['company', 'location', 'source', 'salary', 'posted', 'apply_by', 'summary'].map(keep).join(', ')},
            tags = case when excluded.tags = '[]'::jsonb then jobs.tags else excluded.tags end,
@@ -210,7 +213,7 @@ app.patch('/tasks/:id', async (c) => {
   const b = await c.req.json<Record<string, unknown>>();
   const sets: string[] = [];
   const vals: unknown[] = [];
-  const set = (col: string, v: unknown) => { vals.push(v); sets.push(`${col} = $${vals.length}`); };
+  const set = (col: string, v: unknown, json = false) => { vals.push(v); sets.push(`${col} = ${json ? J(vals.length) : '$' + vals.length}`); };
   if ('title' in b) set('title', str(b.title, 140, 'title', true));
   if ('subject' in b) set('subject', str(b.subject, 40, 'subject'));
   if ('notes' in b) set('notes', str(b.notes, 2000, 'notes'));
@@ -222,7 +225,7 @@ app.patch('/tasks/:id', async (c) => {
   if ('remindAt' in b) { set('remind_at', isoTime(b.remindAt, 'remindAt')); set('reminded', false); }
   if ('est' in b) set('est', int(b.est, 5, 600, 30));
   if ('ord' in b) set('ord', Number(b.ord) || 0);
-  if ('steps' in b) set('steps', JSON.stringify(steps(b.steps)));
+  if ('steps' in b) set('steps', JSON.stringify(steps(b.steps)), true);
   if ('status' in b) {
     if (!STATUSES.has(b.status as string)) throw new BadRequest('status must be later, today or done');
     set('status', b.status);
@@ -252,7 +255,7 @@ app.put('/subjects/:id', async (c) => {
   const [clash] = await d.q('select 1 from subjects where name = $1 and id <> $2', [name, id]);
   if (clash) throw new BadRequest(`There is already a subject called "${name}"`);
   const [row] = await d.q(
-    `insert into subjects (id, name, kind, exam_date, topics, file_name) values ($1,$2,$3,$4,$5,$6)
+    `insert into subjects (id, name, kind, exam_date, topics, file_name) values ($1,$2,$3,$4,${J(5)},$6)
      on conflict (id) do update set name = excluded.name, kind = excluded.kind, exam_date = excluded.exam_date,
        topics = excluded.topics, file_name = excluded.file_name
      returning ${SUBJECT_COLS}`,
@@ -302,7 +305,7 @@ app.post('/push/subscribe', async (c) => {
   const s = b.subscription;
   if (!s?.endpoint || !/^https:\/\//.test(s.endpoint) || !s.keys?.p256dh || !s.keys?.auth) throw new BadRequest('Invalid push subscription');
   await (await db()).q(
-    `insert into push_subs (endpoint, sub) values ($1, $2) on conflict (endpoint) do update set sub = excluded.sub`,
+    `insert into push_subs (endpoint, sub) values ($1, ${J(2)}) on conflict (endpoint) do update set sub = excluded.sub`,
     [s.endpoint, JSON.stringify({ endpoint: s.endpoint, keys: { p256dh: s.keys.p256dh, auth: s.keys.auth } })]);
   return c.json({ ok: true });
 });

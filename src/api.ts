@@ -60,8 +60,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
 
 export const api = {
   state: async () => normalizeState(await call<AppState>('GET', '/state')),
-  createTasks: (tasks: Partial<Task>[]) => call<{ tasks: Task[] }>('POST', '/tasks', { tasks }),
-  updateTask: (id: string, patch: Partial<Task>) => call<{ task: Task }>('PATCH', `/tasks/${encodeURIComponent(id)}`, patch),
+  createTasks: async (tasks: Partial<Task>[]) => ({ tasks: arr<Task>((await call<{ tasks: Task[] }>('POST', '/tasks', { tasks })).tasks).filter(isTask).map(normalizeTask) }),
+  updateTask: async (id: string, patch: Partial<Task>) => ({ task: normalizeTask((await call<{ task: Task }>('PATCH', `/tasks/${encodeURIComponent(id)}`, patch)).task) }),
   deleteTask: (id: string) => call('DELETE', `/tasks/${encodeURIComponent(id)}`),
   logFocus: (day: string, minutes: number) => call<FocusDay>('POST', '/focus', { day, minutes }),
   setAlarm: (a: { id: string; at: string; title: string; body: string }) => call('POST', '/alarms', a),
@@ -74,7 +74,7 @@ export const api = {
   refinePlan: (b: { instruction: string; tasks: { title: string; date: string; minutes: number; kind: string }[]; today: string; deadline: string | null; hoursPerDay: number | null; context: string; history: string[] }) =>
     call<{ summary: string; rules?: string[]; tasks: { title: string; date: string; minutes: number; kind?: string }[] }>('POST', '/ai/refine-plan', b),
   planDay: (b: { hours: number; today: string }) => call<{ pick: { id: string; why: string }[]; advice: string }>('POST', '/ai/plan-day', b),
-  saveSubject: (s: Subject) => call<{ subject: Subject }>('PUT', `/subjects/${encodeURIComponent(s.id)}`, s),
+  saveSubject: async (s: Subject) => ({ subject: normalizeSubject((await call<{ subject: Subject }>('PUT', `/subjects/${encodeURIComponent(s.id)}`, s)).subject) }),
   deleteSubject: (id: string) => call('DELETE', `/subjects/${encodeURIComponent(id)}`),
   readSyllabus: (b: { pdf?: string; text?: string; subject: string; kind: SubjectKind; examDate: string | null; hoursPerDay: number; today: string; plan: boolean }) =>
     call<{ topics: string[]; summary: string; tasks: { title: string; date: string; minutes: number; kind?: string }[] }>('POST', '/ai/syllabus', b),
@@ -88,10 +88,15 @@ export const api = {
 export const newId = () => 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 
 /* Old or odd data from the server must never crash the screen: fill in safe defaults. */
-const arr = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
+/** A list, or [] for anything else. A list saved as JSON text (an old server bug) is read back as the list. */
+const arr = <T,>(v: unknown): T[] => {
+  if (typeof v === 'string' && v.trimStart().startsWith('[')) { try { v = JSON.parse(v); } catch { /* not JSON */ } }
+  return Array.isArray(v) ? (v as T[]) : [];
+};
+const isTask = (t: Task) => !!t && typeof t.id === 'string';
 const txt = (v: unknown) => (typeof v === 'string' ? v : '');
-function normalizeState(s: AppState): AppState {
-  const tasks = arr<Task>(s?.tasks).filter((t) => t && typeof t.id === 'string').map((t) => ({
+function normalizeTask(t: Task): Task {
+  return {
     ...t,
     title: txt(t.title) || '(untitled)', subject: txt(t.subject), folder: txt(t.folder), notes: txt(t.notes), link: txt(t.link),
     kind: (['study', 'exam', 'placement', 'deadline', 'other'].includes(t.kind) ? t.kind : 'study') as Kind,
@@ -104,12 +109,18 @@ function normalizeState(s: AppState): AppState {
     est: Number(t.est) || 30, ord: Number(t.ord) || 0,
     steps: arr<Step>(t.steps).filter((x) => x && typeof x.text === 'string'),
     reminded: !!t.reminded,
-  }));
-  const subjects = arr<Subject>(s?.subjects).filter((x) => x && typeof x.name === 'string').map((x) => ({
+  };
+}
+function normalizeSubject(x: Subject): Subject {
+  return {
     ...x, topics: arr<Topic>(x.topics).filter((t) => t && typeof t.title === 'string'), fileName: txt(x.fileName),
     examDate: typeof x.examDate === 'string' ? x.examDate : null,
     kind: (['course', 'exam', 'placement', 'project', 'other'].includes(x.kind) ? x.kind : 'course') as SubjectKind,
-  }));
+  };
+}
+function normalizeState(s: AppState): AppState {
+  const tasks = arr<Task>(s?.tasks).filter(isTask).map(normalizeTask);
+  const subjects = arr<Subject>(s?.subjects).filter((x) => x && typeof x.name === 'string').map(normalizeSubject);
   const focus = arr<FocusDay>(s?.focus).filter((f) => f && typeof f.day === 'string').map((f) => ({ day: f.day, minutes: Number(f.minutes) || 0 }));
   return { ...s, tasks, subjects, focus, newJobs: Number(s?.newJobs) || 0, jobsKey: !!s?.jobsKey, ai: !!s?.ai, push: !!s?.push, vapidPublicKey: txt(s?.vapidPublicKey) };
 }
